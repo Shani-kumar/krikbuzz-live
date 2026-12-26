@@ -1,91 +1,110 @@
 # Krikbuzz Live
 
-A real-time, mobile-first cricket match centre built with React, Node.js, Express, WebSockets, PostgreSQL, Redis, and Groq.
+Real-time cricket match centre with WebSocket ball-by-ball updates, ordered reconnect replay, over predictions, moderated fan chat, and match Q&A.
 
-## What It Does
+## Overview
 
-- **Live Match Feed & Scoreboard**: Streams ball-by-ball updates over WebSockets (`/ws`) with sub-second fan-out. Tracks runs, wickets, legal-ball overs (`0.1` to `20.0`), current run rate, target chase math, and a clickable Playing XI view.
-- **Ordered Reconnect Replay**: Each delivery has a monotonically increasing sequence number (`seq`). When a fan drops network and reconnects with `?since=<seq>`, the server replays every missed ball in order (from Redis cache or PostgreSQL) before switching back to live deliveries.
-- **Always-Live Demo Match**: Built-in T20 match simulator (`demo`) bowling a delivery every 2.5 seconds and looping continuously.
-- **Over Predictions & Leaderboard**: Fans predict runs (`0-5`, `6-10`, `11+`) before an over starts. Predictions lock on the first ball, allow one entry per fan per over, and auto-score on over completion (`10` points exact, `3` points adjacent).
-- **Fan Chat**: Real-time match chat protected by a sliding-window rate limiter (5 messages per 10 seconds, HTTP `429`) and moderation (HTTP `422` for abusive messages).
-- **Grounded AI Features (Groq `llama-3.1-8b-instant`)**:
-  - **Live Ball Commentary**: Generated asynchronously from delivery data so it never blocks the live WebSocket feed.
-  - **Ask the Match**: Answers questions about live scores, top scorers, bowlers, Playing XI (with typo tolerance), boundaries, and wickets strictly from stored SQL stats, refusing out-of-scope questions.
-  - **Innings Summary**: Generates a summary with 3 highlights when an innings ends.
-- **PWA & Extras**: Service Worker offline scorecard caching, browser push notifications on wickets, and voice input/readout for Ask the Match.
+The backend runs a continuous T20 match simulator (`demo`) that bowls a delivery every 2.5 seconds and fans it out over WebSockets (`/ws`). Clients track the last received sequence number (`seq`) and pass `?since=<seq>` on reconnect to replay missed deliveries in order before resuming live updates.
 
-## Tech Stack
+The frontend is a React PWA with a live scoreboard, win probability bar, team-wise batting/bowling scorecard, ball-by-ball commentary, over predictions + leaderboard, fan chat, and voice-enabled match Q&A.
 
-- **Frontend**: React 19, Vite, Tailwind CSS, WebSockets, Service Worker
-- **Backend**: Node.js, Express, `ws`
-- **Database**: PostgreSQL (`pg`, with automatic `pg-mem` fallback for zero-config local runs)
-- **Caching & Scaling**: Redis (`ioredis` for WS pub/sub across instances, recent ball cache, and rate limiting)
-- **Auth**: JWT Bearer tokens (`bcryptjs` password hashing, server-enforced `fan` and `admin` roles)
-- **AI**: Groq (`llama-3.1-8b-instant`) with deterministic SQL-backed fallback
+## Stack
 
-## Project Structure
+- Client: React 19, Vite, Tailwind CSS, Service Worker
+- Server: Node.js, Express, `ws`
+- Database: PostgreSQL (`pg`, with automatic `pg-mem` fallback when `DATABASE_URL` is unset)
+- Cache & Pub/Sub: Redis (`ioredis`) for multi-instance WebSocket fan-out, recent ball caching, and rate limiting
+- AI: Groq (`llama-3.1-8b-instant`) with deterministic SQL-backed fallback
+
+## Layout
 
 ```text
-krikbuzz-live/
-├── client/                  # React PWA (Vite)
-│   ├── public/              # manifest.json, sw.js, icon.svg
-│   └── src/
-│       ├── api.js
-│       ├── App.jsx
-│       ├── hooks/           # useMatchSocket.js, useVoiceAsk.js
-│       └── components/      # Scoreboard, BallFeed, PredictionsPanel, FanChat, AskMatch, AuthModal
-├── server/                  # Node.js API + WebSocket Hub
-│   ├── src/
-│   │   ├── app.js
-│   │   ├── index.js
-│   │   ├── config.js
-│   │   ├── db/              # schema.sql, migrate.js, index.js
-│   │   ├── middleware/      # auth.js, rateLimit.js
-│   │   ├── routes/          # health.js, auth.js, matches.js
-│   │   └── services/        # matchEngine.js, simulator.js, wsHub.js, ai.js
-│   └── tests/
-│       └── contract.test.js
-├── ARCHITECTURE.md
-└── README.md
+client/
+  public/          PWA manifest, service worker, icon
+  src/
+    components/    Scoreboard, FullScorecard, BallFeed, PredictionsPanel, FanChat, AskMatch, AuthModal
+    hooks/         useMatchSocket, useVoiceAsk
+server/
+  src/
+    db/            schema.sql, migrate.js, index.js
+    middleware/    auth.js, rateLimit.js
+    routes/        health.js, auth.js, matches.js
+    services/      matchEngine.js, simulator.js, wsHub.js, ai.js
+  tests/
+    contract.test.js
 ```
 
-## API & WebSocket Contract
+## Local Setup
 
-- `GET /api/health` -> `{ "status": "ok" }`
-- `POST /api/auth/signup` `{ email, password, name }` -> `{ token, user }`
-- `POST /api/auth/login` `{ email, password }` -> `{ token, user }`
-- `GET /api/matches` and `GET /api/matches/:id/balls?since=<seq>`
-- `WS /ws?matchId=<id>&since=<seq>` -> `{ "type": "ball", "seq": ... }`
-- `POST /api/matches/:id/predictions` `{ innings, over, bucket }`
-- `GET /api/matches/:id/leaderboard`
-- `POST /api/matches/:id/chat` `{ text }`
-- `POST /api/matches/:id/ask` `{ question }` -> `{ "answer": "..." }`
-- `POST /api/matches/:id/simulate` (admin only)
+Run the backend and frontend in separate terminals.
 
-## Running Locally
+### Server
 
-### 1. Backend (`server/`)
 ```bash
 cd server
 npm install
-npm run dev        # Starts API + WebSocket server on http://localhost:4000
+npm run dev
 ```
 
-Run the test suite:
+Runs on `http://localhost:4000` (API + WebSocket `/ws`).
+
+Run contract and unit tests:
+
 ```bash
 cd server
 npm test
 ```
 
-### 2. Frontend (`client/`)
+### Client
+
 ```bash
 cd client
 npm install
-npm run dev        # Starts Vite dev server on http://localhost:5173
+npm run dev
 ```
+
+Runs on `http://localhost:5173` and proxies `/api` and `/ws` to `localhost:4000`.
+
+## Environment Variables
+
+`server/.env`:
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `PORT` | Server port | `4000` |
+| `JWT_SECRET` | JWT signing secret | dev fallback |
+| `ADMIN_EMAIL` | Seeded admin email | `admin@krikbuzz.live` |
+| `ADMIN_PASSWORD` | Seeded admin password | `admin1234` |
+| `DATABASE_URL` | PostgreSQL connection string (Neon / Postgres) | `pg-mem` in-memory |
+| `REDIS_URL` | Redis connection string (Upstash / Redis) | in-memory fallback |
+| `GROQ_API_KEY` | Groq API key for commentary, moderation, Q&A | deterministic fallback |
+| `CORS_ORIGIN` | Comma-separated allowed origins | `*` |
+| `SIMULATOR_INTERVAL_MS` | Ball interval for `demo` match (max 3000) | `2500` |
+
+`client/.env`:
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `VITE_API_URL` | Deployed backend base URL (e.g. Railway / Render) | same-origin proxy |
+
+## API Contract
+
+| Method & Path | Description | Auth |
+|---|---|---|
+| `GET /api/health` | Health check (`{ "status": "ok" }`) | Public |
+| `POST /api/auth/signup` | Register a fan account (`{ email, password, name }`) | Public |
+| `POST /api/auth/login` | Log in (`{ email, password }`) | Public |
+| `GET /api/matches` | List matches | Public |
+| `GET /api/matches/:id/balls?since=<seq>` | Replay balls after `seq` | Public |
+| `GET /api/matches/:id/stats` | Batting, bowling, and innings scorecards | Public |
+| `WS /ws?matchId=<id>&since=<seq>` | Live ball stream with ordered replay | Public |
+| `POST /api/matches/:id/predictions` | Predict over bucket (`0-5`, `6-10`, `11+`) | Bearer |
+| `GET /api/matches/:id/leaderboard` | Match prediction leaderboard | Public |
+| `POST /api/matches/:id/chat` | Send chat message (5/10s limit, moderated) | Bearer |
+| `POST /api/matches/:id/ask` | Ask a grounded question about the match | Public |
+| `POST /api/matches/:id/simulate` | Step, start, stop, or reset simulation | Admin |
 
 ## Deployment
 
-- **Backend (`server/`)**: Deploy on Render or Railway with `Root Directory: server`, `Build: npm install`, `Start: npm start`. Set `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DATABASE_URL` (Neon Postgres), `REDIS_URL` (Upstash Redis), and `GROQ_API_KEY`.
-- **Frontend (`client/`)**: Deploy on Vercel with `Root Directory: client`, `Build: npm run build`, `Output: dist`, and set `VITE_API_URL` to your deployed backend URL.
+- Frontend (`client/`): Vercel (`Root Directory: client`, `Build: npm run build`, `Output: dist`, `VITE_API_URL=<backend-url>`).
+- Backend (`server/`): Railway, Fly.io, or Render (`Root Directory: server`, `Build: npm install`, `Start: npm start`). Attach Neon (Postgres) and Upstash (Redis) for persistence across restarts.

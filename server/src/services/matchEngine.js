@@ -482,3 +482,109 @@ export async function getMatchContextForAsk(matchId, filterInnings = null) {
     })),
   };
 }
+
+/**
+ * Builds Google/Cricbuzz-style innings-wise batting & bowling scorecards.
+ */
+export async function getFullScorecard(matchId) {
+  const mRes = await query('SELECT * FROM matches WHERE id = $1', [matchId]);
+  if (mRes.rows.length === 0) return null;
+  const match = serializeMatch(mRes.rows[0]);
+
+  const { rows: balls } = await query(
+    'SELECT * FROM balls WHERE match_id = $1 ORDER BY seq ASC',
+    [matchId]
+  );
+
+  const buildInningsCard = (inningsNum, battingTeamName, bowlingTeamName, scoreSummary) => {
+    const innBalls = balls.filter((b) => Number(b.innings) === inningsNum);
+    const battersMap = new Map();
+    const bowlersMap = new Map();
+    let extras = 0;
+
+    const ensureBatter = (name) => {
+      if (!name) return null;
+      if (!battersMap.has(name)) {
+        battersMap.set(name, {
+          name,
+          runs: 0,
+          balls: 0,
+          fours: 0,
+          sixes: 0,
+          out: false,
+          dismissalText: 'not out',
+        });
+      }
+      return battersMap.get(name);
+    };
+
+    for (const b of innBalls) {
+      extras += Number(b.extras || 0);
+      const bat = ensureBatter(b.batsman);
+      ensureBatter(b.non_striker);
+
+      if (bat) {
+        bat.runs += Number(b.runs || 0);
+        if (b.extra_type !== 'wide') bat.balls += 1;
+        if (Number(b.runs) === 4) bat.fours += 1;
+        if (Number(b.runs) === 6) bat.sixes += 1;
+      }
+
+      if (b.is_wicket) {
+        const dismissed = ensureBatter(b.dismissed_player || b.batsman);
+        if (dismissed) {
+          dismissed.out = true;
+          dismissed.dismissalText =
+            b.wicket_type === 'bowled'
+              ? `b ${b.bowler}`
+              : b.wicket_type === 'lbw'
+                ? `lbw b ${b.bowler}`
+                : `${b.wicket_type || 'out'} b ${b.bowler}`;
+        }
+      }
+
+      if (!bowlersMap.has(b.bowler)) {
+        bowlersMap.set(b.bowler, { name: b.bowler, runs: 0, legalBalls: 0, wickets: 0 });
+      }
+      const bowl = bowlersMap.get(b.bowler);
+      bowl.runs +=
+        Number(b.runs || 0) +
+        (b.extra_type === 'wide' || b.extra_type === 'noball' ? Number(b.extras || 0) : 0);
+      if (b.is_legal) bowl.legalBalls += 1;
+      if (b.is_wicket && b.wicket_type !== 'run out') bowl.wickets += 1;
+    }
+
+    const batters = Array.from(battersMap.values()).map((bat) => ({
+      ...bat,
+      sr: bat.balls > 0 ? ((bat.runs / bat.balls) * 100).toFixed(1) : '0.0',
+    }));
+
+    const squad = TEAM_LINEUPS[battingTeamName] || [];
+    const battedNames = new Set(batters.map((b) => b.name));
+    const yetToBat = squad.filter((name) => !battedNames.has(name));
+
+    const bowlers = Array.from(bowlersMap.values()).map((bw) => ({
+      name: bw.name,
+      overs: formatOvers(bw.legalBalls),
+      runs: bw.runs,
+      wickets: bw.wickets,
+      econ: bw.legalBalls > 0 ? ((bw.runs * 6) / bw.legalBalls).toFixed(2) : '0.00',
+    }));
+
+    return {
+      innings: inningsNum,
+      battingTeam: battingTeamName,
+      bowlingTeam: bowlingTeamName,
+      total: scoreSummary,
+      extras,
+      batters,
+      yetToBat,
+      bowlers,
+    };
+  };
+
+  return {
+    innings1: buildInningsCard(1, match.teamA, match.teamB, match.innings1),
+    innings2: buildInningsCard(2, match.teamB, match.teamA, match.innings2),
+  };
+}

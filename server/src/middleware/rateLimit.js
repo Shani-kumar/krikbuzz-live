@@ -23,15 +23,12 @@ if (config.redisUrl && config.nodeEnv !== 'test') {
     });
 }
 
-// In-memory sliding window fallback: Map<key, number[]>
 const memoryWindows = new Map();
 
 /**
- * Sliding window rate limiter: max 5 messages per 10 seconds per user.
- * Uses Redis sorted set when available, otherwise in-memory timestamps.
+ * Generic sliding-window rate limiter backed by Redis when connected, or memory fallback.
  */
-export async function checkChatRateLimit(userId, matchId, limit = 5, windowMs = 10000) {
-  const key = `ratelimit:chat:${matchId}:${userId}`;
+export async function checkRateLimit(key, limit, windowMs) {
   const now = Date.now();
   const windowStart = now - windowMs;
 
@@ -61,6 +58,25 @@ export async function checkChatRateLimit(userId, matchId, limit = 5, windowMs = 
   timestamps.push(now);
   memoryWindows.set(key, timestamps);
   return { allowed: true };
+}
+
+export function checkChatRateLimit(userId, matchId, limit = 5, windowMs = 10000) {
+  return checkRateLimit(`ratelimit:chat:${matchId}:${userId}`, limit, windowMs);
+}
+
+export function rateLimitByIp(scope, limit = 30, windowMs = 60000) {
+  return async (req, res, next) => {
+    if (config.nodeEnv === 'test') return next();
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const rl = await checkRateLimit(`ratelimit:${scope}:${ip}`, limit, windowMs);
+    if (!rl.allowed) {
+      return res.status(429).json({
+        error: 'Too many requests. Please slow down.',
+        retryAfterMs: rl.retryAfterMs,
+      });
+    }
+    return next();
+  };
 }
 
 export function resetRateLimitForTests() {

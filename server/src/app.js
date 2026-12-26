@@ -3,6 +3,7 @@ import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { config } from './config.js';
 import healthRoutes from './routes/health.js';
 import authRoutes from './routes/auth.js';
 import matchRoutes from './routes/matches.js';
@@ -11,7 +12,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp() {
   const app = express();
-  app.use(cors());
+  app.disable('x-powered-by');
+
+  const allowedOrigins = config.corsOrigin
+    ? config.corsOrigin.split(',').map((o) => o.trim()).filter(Boolean)
+    : null;
+
+  app.use(
+    cors({
+      origin: allowedOrigins ? allowedOrigins : '*',
+    })
+  );
+
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+    next();
+  });
+
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/api', healthRoutes);

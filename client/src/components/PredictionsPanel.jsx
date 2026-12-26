@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Lock, CheckCircle2 } from 'lucide-react';
+import { Lock, CheckCircle2, Trophy, Target } from 'lucide-react';
 import { apiRequest } from '../api.js';
 
 const BUCKETS = [
@@ -8,7 +8,7 @@ const BUCKETS = [
   { id: '11+', label: '11+ runs', desc: 'Big over' },
 ];
 
-export function PredictionsPanel({ match, user, onRequireAuth, refreshSignal }) {
+export function PredictionsPanel({ match, user, onRequireAuth, refreshSignal, embedded = false }) {
   const [myPredictions, setMyPredictions] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -67,41 +67,50 @@ export function PredictionsPanel({ match, user, onRequireAuth, refreshSignal }) 
   };
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white flex flex-col h-[400px] shadow-xs overflow-hidden">
+    <div
+      className={
+        embedded
+          ? 'flex flex-col flex-1 min-h-0'
+          : 'rounded-2xl border border-stone-200 bg-white flex flex-col h-[460px] shadow-xs overflow-hidden'
+      }
+    >
       <section
         aria-label="Over Predictions"
-        className="p-4 border-b border-slate-200 shrink-0"
+        className="p-5 border-b border-stone-200 bg-stone-50/70 shrink-0"
       >
-        <div className="flex items-center justify-between mb-2.5">
-          <h3 className="text-sm font-bold text-slate-900">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+            <Target className="h-4 w-4 text-amber-600" />
             Predict Over {nextOver} (Inn {currentInnings})
           </h3>
-          <span className="text-[11px] text-slate-500">10 pts exact / 3 pts next</span>
+          <span className="rounded-full bg-white border border-stone-200 px-2.5 py-0.5 text-[11px] font-medium text-stone-600">
+            10 pts exact · 3 pts next
+          </span>
         </div>
 
         {existingForNextOver ? (
-          <div className="rounded border border-emerald-200 bg-emerald-50 p-3 flex items-center gap-2 text-sm text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 text-[#007a5a] shrink-0" />
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 flex items-center gap-2.5 text-sm text-stone-900">
+            <CheckCircle2 className="h-4 w-4 text-amber-600 shrink-0" />
             <span>
               Locked <strong>{existingForNextOver.bucket}</strong> for Over {nextOver}.
             </span>
           </div>
         ) : match?.status === 'completed' ? (
-          <div className="rounded border border-slate-200 bg-slate-50 p-3 flex items-center gap-2 text-xs text-slate-500">
+          <div className="rounded-xl border border-stone-200 bg-stone-50 p-3.5 flex items-center gap-2 text-xs text-stone-500">
             <Lock className="h-4 w-4" /> Match completed.
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2.5">
             {BUCKETS.map((b) => (
               <button
                 key={b.id}
                 type="button"
                 disabled={submitting}
                 onClick={() => handlePredict(b.id)}
-                className="rounded border border-slate-200 bg-slate-50 hover:border-[#007a5a] hover:bg-emerald-50 p-2.5 text-center transition disabled:opacity-50 cursor-pointer"
+                className="rounded-xl border border-stone-200 bg-white hover:border-stone-900 hover:bg-stone-50 p-3 text-center transition disabled:opacity-50 cursor-pointer"
               >
-                <div className="text-sm font-bold text-slate-900">{b.label}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">{b.desc}</div>
+                <div className="text-sm font-bold text-stone-900">{b.label}</div>
+                <div className="text-[11px] text-stone-500 mt-0.5">{b.desc}</div>
               </button>
             ))}
           </div>
@@ -110,27 +119,27 @@ export function PredictionsPanel({ match, user, onRequireAuth, refreshSignal }) 
         {feedback && (
           <p
             role="status"
-            className={`mt-2 text-xs font-medium ${feedback.type === 'ok' ? 'text-[#007a5a]' : 'text-rose-600'}`}
+            className={`mt-2.5 text-xs font-medium ${feedback.type === 'ok' ? 'text-stone-800' : 'text-rose-600'}`}
           >
             {feedback.text}
           </p>
         )}
 
         {myPredictions.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-slate-100">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+          <div className="mt-3 pt-3 border-t border-stone-200/70">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400 mb-1.5">
               Your picks
             </p>
             <div className="flex flex-wrap gap-1.5">
               {myPredictions.slice(0, 6).map((p) => (
                 <span
                   key={p.id}
-                  className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] ${
                     p.scored
                       ? p.points_awarded > 0
-                        ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                        : 'border-slate-200 bg-slate-50 text-slate-500'
-                      : 'border-blue-200 bg-blue-50 text-blue-800'
+                        ? 'border-amber-300 bg-amber-50 text-stone-900'
+                        : 'border-stone-200 bg-stone-50 text-stone-500'
+                      : 'border-stone-300 bg-white text-stone-700'
                   }`}
                 >
                   Inn{p.innings} Ov{p.over}: <strong>{p.bucket}</strong>
@@ -144,31 +153,48 @@ export function PredictionsPanel({ match, user, onRequireAuth, refreshSignal }) 
 
       <section
         aria-label="Prediction Leaderboard"
-        className="p-4 flex-1 overflow-y-auto custom-scrollbar"
+        className="p-5 flex-1 overflow-y-auto custom-scrollbar"
       >
-        <h3 className="text-sm font-bold text-slate-900 mb-2.5">Leaderboard</h3>
+        <h3 className="text-sm font-bold text-stone-900 mb-3 flex items-center gap-2">
+          <Trophy className="h-4 w-4 text-amber-500" />
+          Leaderboard
+        </h3>
 
         {leaderboard.length === 0 ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-stone-500">
             No scored predictions yet. Pick an over bucket above to join.
           </p>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {leaderboard.slice(0, 10).map((entry) => (
-              <li
-                key={entry.userId}
-                className="flex items-center justify-between py-2 text-xs"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-5 font-bold text-slate-500">#{entry.rank}</span>
-                  <span className="truncate font-semibold text-slate-800">{entry.name}</span>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-slate-500">{entry.exactHits} exact</span>
-                  <span className="font-bold text-[#007a5a] tabular-nums">{entry.points} pts</span>
-                </div>
-              </li>
-            ))}
+          <ul className="space-y-1.5">
+            {leaderboard.slice(0, 10).map((entry) => {
+              const rankBadge =
+                entry.rank === 1
+                  ? 'bg-amber-100 text-amber-800 border-amber-300'
+                  : entry.rank === 2
+                    ? 'bg-stone-200 text-stone-700 border-stone-300'
+                    : entry.rank === 3
+                      ? 'bg-orange-100 text-orange-800 border-orange-300'
+                      : 'bg-stone-50 text-stone-500 border-stone-200';
+              return (
+                <li
+                  key={entry.userId}
+                  className="flex items-center justify-between rounded-xl border border-stone-100 bg-stone-50/70 px-3 py-2 text-xs"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-bold shrink-0 ${rankBadge}`}
+                    >
+                      {entry.rank}
+                    </span>
+                    <span className="truncate font-semibold text-stone-800">{entry.name}</span>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-stone-500">{entry.exactHits} exact</span>
+                    <span className="font-bold text-stone-900 tabular-nums">{entry.points} pts</span>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

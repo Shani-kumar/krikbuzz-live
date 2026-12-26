@@ -39,9 +39,9 @@ export function AuthModal({ open, onClose, onAuthSuccess }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4"
     >
-      <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between mb-4">
           <h2 id="auth-modal-title" className="text-lg font-bold text-slate-900">
             {mode === 'signup' ? 'Create Fan Account' : 'Sign In to Krikbuzz'}
@@ -61,7 +61,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }) {
             type="button"
             onClick={() => setMode('login')}
             className={`flex-1 rounded py-1.5 text-xs font-bold transition cursor-pointer ${
-              mode === 'login' ? 'bg-[#007a5a] text-white' : 'text-slate-600 hover:text-slate-900'
+              mode === 'login' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Log In
@@ -70,7 +70,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }) {
             type="button"
             onClick={() => setMode('signup')}
             className={`flex-1 rounded py-1.5 text-xs font-bold transition cursor-pointer ${
-              mode === 'signup' ? 'bg-[#007a5a] text-white' : 'text-slate-600 hover:text-slate-900'
+              mode === 'signup' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Sign Up
@@ -135,7 +135,7 @@ export function AuthModal({ open, onClose, onAuthSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded bg-[#007a5a] hover:bg-[#00664b] text-white font-bold py-2.5 text-sm transition disabled:opacity-50 cursor-pointer"
+            className="w-full rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 text-sm transition disabled:opacity-50 cursor-pointer"
           >
             {loading ? 'Please wait...' : mode === 'signup' ? 'Create Account' : 'Log In'}
           </button>

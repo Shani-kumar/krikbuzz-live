@@ -2,10 +2,12 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { query } from '../db/index.js';
 import { signToken, requireAuth } from '../middleware/auth.js';
+import { rateLimitByIp } from '../middleware/rateLimit.js';
 
 const router = Router();
+const authLimiter = rateLimitByIp('auth', 20, 60000);
 
-router.post('/signup', async (req, res) => {
+router.post('/signup', authLimiter, async (req, res) => {
   try {
     const { email, password, name } = req.body || {};
     if (!email || !password || !name) {
@@ -38,7 +40,7 @@ router.post('/signup', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body || {};
     if (!email || !password) {

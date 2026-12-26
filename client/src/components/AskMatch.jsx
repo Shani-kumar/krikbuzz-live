@@ -9,15 +9,17 @@ const QUICK_QUESTIONS = [
   'What is the current run rate?',
 ];
 
-export function AskMatch({ matchId }) {
+export function AskMatch({ matchId, embedded = false }) {
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [history, setHistory] = useState([]);
   const [speakReplies, setSpeakReplies] = useState(false);
-  const bottomRef = useRef(null);
+  const listRef = useRef(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
   }, [history.length, loading]);
 
   const submitQuestion = useCallback(
@@ -59,18 +61,24 @@ export function AskMatch({ matchId }) {
   return (
     <section
       aria-label="Ask the Match"
-      className="rounded-lg border border-slate-200 bg-white flex flex-col h-[400px] shadow-xs"
+      className={
+        embedded
+          ? 'flex flex-col flex-1 min-h-0'
+          : 'rounded-2xl border border-stone-200 bg-white flex flex-col h-[460px] shadow-xs overflow-hidden'
+      }
     >
-      <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between shrink-0">
-        <h3 className="text-sm font-bold text-slate-900">Ask the Match</h3>
+      <div className="px-5 py-3 border-b border-stone-100 bg-stone-50/50 flex items-center justify-between shrink-0">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+          {embedded ? 'Grounded Match Q&A' : 'Ask the Match'}
+        </h3>
         <button
           type="button"
           onClick={() => setSpeakReplies((v) => !v)}
           aria-pressed={speakReplies}
-          className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition cursor-pointer ${
             speakReplies
-              ? 'border-[#007a5a] bg-emerald-50 text-[#007a5a]'
-              : 'border-slate-200 bg-slate-50 text-slate-600'
+              ? 'border-amber-300 bg-amber-50 text-amber-800'
+              : 'border-stone-200 bg-white text-stone-600'
           }`}
         >
           <Volume2 className="h-3 w-3" />
@@ -78,40 +86,39 @@ export function AskMatch({ matchId }) {
         </button>
       </div>
 
-      <div className="px-4 pt-2.5 pb-2 border-b border-slate-100 flex flex-wrap gap-1.5 shrink-0">
+      <div className="px-5 pt-3 pb-2.5 border-b border-stone-100 flex flex-wrap gap-1.5 shrink-0">
         {QUICK_QUESTIONS.map((q) => (
           <button
             key={q}
             type="button"
             disabled={loading}
             onClick={() => submitQuestion(q)}
-            className="rounded border border-slate-200 bg-slate-50 hover:border-[#007a5a] px-2 py-1 text-[11px] text-slate-700 transition cursor-pointer"
+            className="rounded-full border border-stone-200 bg-stone-50 hover:border-stone-900 hover:text-stone-900 px-3 py-1 text-[11px] font-medium text-stone-700 transition cursor-pointer"
           >
             {q}
           </button>
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-2.5">
+      <div ref={listRef} className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-3">
         {history.length === 0 ? (
-          <p className="text-xs text-slate-500">
-            Ask about scores, playing XI, top scorers, or bowlers.
+          <p className="text-xs text-stone-500">
+            Ask about live scores, playing XI, top scorers, or bowlers.
           </p>
         ) : (
           history.map((item, idx) => (
-            <div key={idx} className="space-y-1">
-              <div className="text-xs font-bold text-[#007a5a]">You: {item.q}</div>
-              <div className="rounded border border-slate-200 bg-slate-50 p-2.5 text-sm text-slate-800">
+            <div key={idx} className="space-y-1.5">
+              <div className="text-xs font-bold text-stone-900">You: {item.q}</div>
+              <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm text-stone-800 leading-relaxed">
                 {item.a}
               </div>
             </div>
           ))
         )}
-        {loading && <p className="text-xs text-slate-500">Checking match data...</p>}
-        <div ref={bottomRef} />
+        {loading && <p className="text-xs text-stone-500">Checking match data...</p>}
       </div>
 
-      <form onSubmit={handleSubmit} className="p-3 border-t border-slate-200 flex gap-2 shrink-0">
+      <form onSubmit={handleSubmit} className="p-3.5 border-t border-stone-200 flex gap-2 bg-stone-50/70 shrink-0">
         <label htmlFor="ask-match-input" className="sr-only">
           Ask a question about the match
         </label>
@@ -121,17 +128,17 @@ export function AskMatch({ matchId }) {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask about scores, wickets, XI..."
-          className="flex-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400"
+          className="flex-1 rounded-full border border-stone-200 bg-white px-4 py-2 text-sm text-stone-900 placeholder:text-stone-400"
         />
         {voiceSupported && (
           <button
             type="button"
             onClick={startListening}
             aria-label={listening ? 'Stop voice input' : 'Start voice input'}
-            className={`inline-flex items-center justify-center rounded border px-2.5 py-1.5 transition cursor-pointer ${
+            className={`inline-flex items-center justify-center rounded-full border px-3 py-2 transition cursor-pointer ${
               listening
                 ? 'border-rose-500 bg-rose-50 text-rose-600'
-                : 'border-slate-300 bg-slate-50 text-slate-600 hover:border-[#007a5a]'
+                : 'border-stone-200 bg-white text-stone-600 hover:border-stone-900'
             }`}
           >
             {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -141,7 +148,7 @@ export function AskMatch({ matchId }) {
           type="submit"
           disabled={loading}
           aria-label="Ask question"
-          className="inline-flex items-center justify-center rounded bg-[#007a5a] hover:bg-[#00664b] text-white font-semibold px-3 py-1.5 text-sm transition disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center justify-center rounded-full bg-stone-900 hover:bg-stone-800 text-white font-semibold px-4 py-2 text-sm transition disabled:opacity-50 cursor-pointer"
         >
           <Send className="h-4 w-4" />
         </button>

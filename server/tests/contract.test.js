@@ -248,6 +248,13 @@ test('M5: Fan chat moderation (422) and rate limit (5 msgs / 10s -> 429)', async
     .send({ text: 'You are an asshole!' });
   assert.equal(abusive.status, 422);
 
+  // Obfuscated abuse & spam links -> 422
+  const obfuscated = await request(baseUrl)
+    .post('/api/matches/demo/chat')
+    .set('Authorization', `Bearer ${fanToken}`)
+    .send({ text: 'total f*ck1ng scam https://spam.example' });
+  assert.equal(obfuscated.status, 422);
+
   // Use a fresh fan for clean 5-msg / 10s rate-limit verification
   const fan2 = await request(baseUrl)
     .post('/api/auth/signup')

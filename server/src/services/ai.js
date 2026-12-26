@@ -1,9 +1,22 @@
 import { config } from '../config.js';
 
 const ABUSIVE_PATTERNS = [
-  /\b(fuck|shit|bitch|asshole|bastard|dick|cunt|slut|whore|motherfucker|mc|bc|chutiya|madarchod|behenchod)\b/i,
+  /\b(fuck|shit|bitch|asshole|bastard|dick|cunt|slut|whore|motherfucker|mc|bc|chutiya|madarchod|behenchod|bsdk|bhosdike|gandu|harami|kamina|lauda|loda|chut)\b/i,
   /\b(kill yourself|kys|die idiot|hate you all|scam link)\b/i,
 ];
+
+function normalizeForModeration(text) {
+  return text
+    .toLowerCase()
+    .replace(/[@4]/g, 'a')
+    .replace(/[3]/g, 'e')
+    .replace(/[1!|]/g, 'i')
+    .replace(/[0]/g, 'o')
+    .replace(/[$5]/g, 's')
+    .replace(/[7]/g, 't')
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/(.)\1{2,}/g, '$1$1');
+}
 
 async function callGroq(systemPrompt, userPrompt, timeoutMs = 4000) {
   if (!config.groqApiKey) return null;
@@ -92,8 +105,12 @@ export async function moderateChat(text) {
   if (!cleaned) {
     return { allowed: false, reason: 'Message cannot be empty' };
   }
+  if (/https?:\/\/|t\.me\/|wa\.me\//i.test(cleaned)) {
+    return { allowed: false, reason: 'Links are not allowed in fan chat' };
+  }
+  const normalized = normalizeForModeration(cleaned);
   for (const pattern of ABUSIVE_PATTERNS) {
-    if (pattern.test(cleaned)) {
+    if (pattern.test(cleaned) || pattern.test(normalized)) {
       return { allowed: false, reason: 'Message blocked by moderation for abusive language' };
     }
   }

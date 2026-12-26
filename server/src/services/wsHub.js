@@ -5,12 +5,13 @@ import { config } from '../config.js';
 
 class WsHub {
   constructor() {
-    this.wss = new WebSocketServer({ noServer: true });
-    /** @type {Map<string, Set<{ ws: WebSocket, ready: boolean, lastSentSeq: number, buffer: any[] }>>} */
+    this.wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+    /** @type {Map<string, Set<{ ws: WebSocket, ready: boolean, isAlive: boolean, lastSentSeq: number, buffer: any[] }>>} */
     this.matchClients = new Map();
     this.pub = null;
     this.sub = null;
     this.redisEnabled = false;
+    this.heartbeatTimer = null;
   }
 
   async initRedis() {
@@ -48,6 +49,28 @@ class WsHub {
   }
 
   attachToServer(httpServer) {
+    if (!this.heartbeatTimer) {
+      this.heartbeatTimer = setInterval(() => {
+        for (const [matchId, clients] of this.matchClients.entries()) {
+          for (const client of clients) {
+            if (!client.isAlive) {
+              client.ws.terminate();
+              clients.delete(client);
+              continue;
+            }
+            client.isAlive = false;
+            try {
+              client.ws.ping();
+            } catch {
+              clients.delete(client);
+            }
+          }
+          if (clients.size === 0) this.matchClients.delete(matchId);
+        }
+      }, 30000);
+      this.heartbeatTimer.unref?.();
+    }
+
     httpServer.on('upgrade', (req, socket, head) => {
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       if (url.pathname !== '/ws') {
@@ -69,9 +92,17 @@ class WsHub {
     const client = {
       ws,
       ready: false,
+      isAlive: true,
       lastSentSeq: since,
       buffer: [],
     };
+
+    ws.on('pong', () => {
+      client.isAlive = true;
+    });
+
+    // Clients are read-only subscribers; ignore incoming frames
+    ws.on('message', () => {});
 
     if (!this.matchClients.has(matchId)) {
       this.matchClients.set(matchId, new Set());
@@ -207,6 +238,10 @@ class WsHub {
   }
 
   async close() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
     for (const set of this.matchClients.values()) {
       for (const client of set) {
         client.ws.terminate();

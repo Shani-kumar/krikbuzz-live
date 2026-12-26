@@ -32,6 +32,12 @@ async function start() {
 
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  process.on('unhandledRejection', (err) => {
+    console.error('[Process] Unhandled rejection:', err);
+  });
+  process.on('uncaughtException', (err) => {
+    console.error('[Process] Uncaught exception:', err);
+  });
 }
 
 start().catch((err) => {

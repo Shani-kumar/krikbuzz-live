@@ -16,5 +16,6 @@ export const config = {
   usePgMem: process.env.USE_PG_MEM === 'true' || !process.env.DATABASE_URL || process.env.NODE_ENV === 'test',
   redisUrl: process.env.REDIS_URL || '',
   groqApiKey: process.env.GROQ_API_KEY || '',
+  corsOrigin: process.env.CORS_ORIGIN || '',
   simulatorIntervalMs: Math.min(3000, Math.max(500, Number(process.env.SIMULATOR_INTERVAL_MS || 2500))),
 };

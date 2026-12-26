@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { query } from '../db/index.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
-import { checkChatRateLimit } from '../middleware/rateLimit.js';
+import { checkChatRateLimit, rateLimitByIp } from '../middleware/rateLimit.js';
 import {
   BUCKETS,
+  getFullScorecard,
   getMatchContextForAsk,
   serializeMatch,
 } from '../services/matchEngine.js';
@@ -57,19 +58,23 @@ router.get('/:id/balls', async (req, res) => {
     );
     res.json({ balls: rows.map(formatBallEvent) });
   } catch (err) {
-    console.error('[Chat]', err);
-    res.status(500).json({ error: 'Could not send chat message. Please try again.' });
+    console.error('[Balls]', err);
+    res.status(500).json({ error: 'Could not load balls.' });
   }
 });
 
 // GET /api/matches/:id/stats (for scorecard batting/bowling tables)
 router.get('/:id/stats', async (req, res) => {
   try {
-    const ctx = await getMatchContextForAsk(req.params.id);
-    if (!ctx) return res.status(404).json({ error: 'Match not found' });
+    const [ctx, scorecard] = await Promise.all([
+      getMatchContextForAsk(req.params.id),
+      getFullScorecard(req.params.id),
+    ]);
+    if (!ctx || !scorecard) return res.status(404).json({ error: 'Match not found' });
     res.json({
       battingStats: ctx.battingStats,
       bowlingStats: ctx.bowlingStats,
+      scorecard,
     });
   } catch (err) {
     console.error('[Chat]', err);
@@ -271,8 +276,10 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
   }
 });
 
+const askLimiter = rateLimitByIp('ask', 20, 60000);
+
 // POST /api/matches/:id/ask { question } (M6b)
-router.post('/:id/ask', async (req, res) => {
+router.post('/:id/ask', askLimiter, async (req, res) => {
   try {
     const question = String(req.body?.question || '').trim();
     if (!question) {
