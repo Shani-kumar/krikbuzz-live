@@ -108,3 +108,29 @@ Runs on `http://localhost:5173` and proxies `/api` and `/ws` to `localhost:4000`
 
 - Frontend (`client/`): Vercel (`Root Directory: client`, `Build: npm run build`, `Output: dist`, `VITE_API_URL=<backend-url>`).
 - Backend (`server/`): Railway, Fly.io, or Render (`Root Directory: server`, `Build: npm install`, `Start: npm start`). Attach Neon (Postgres) and Upstash (Redis) for persistence across restarts.
+
+## Test Logins
+
+- Fan account: register any account via the Sign Up tab in the UI (or `POST /api/auth/signup`).
+- Admin account: seeded on startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables (see `.env.example` for local dev).
+
+## Feature Status
+
+- `M1` Auth and server-enforced roles (`fan`, `admin`): Done
+- `M2` Sequenced deliveries, legal-ball overs, run rate, `?since=` replay: Done
+- `M3` WebSocket `<1s` fan-out and ordered `since=<seq>` reconnect replay: Done
+- `M4` Over predictions (`0-5`, `6-10`, `11+`), locking, auto-scoring, leaderboard: Done
+- `M5` Realtime fan chat, `5` msgs / `10s` rate limit (`429`), moderation (`422`), admin delete: Done
+- `M6` Non-blocking ball commentary and grounded Ask the Match: Done
+- `M7` Responsive mobile/desktop UI with loading, empty, error, and accessible states: Done
+- `G1` Redis pub/sub multi-instance WS scaling + ball cache: Done
+- `G2` Innings-end summary with 3 highlights: Done
+- Bonus: PWA offline scorecard, wicket push notifications, voice Ask the Match: Done
+
+## AI Usage Log
+
+- **Commentary (`generateBallCommentary`)**: Uses Groq `llama-3.1-8b-instant` asynchronously after each ball is broadcast; falls back to deterministic delivery templates if no key is set or on timeout.
+- **Ask the Match (`askTheMatch`)**: Passes SQL-aggregated stats (`balls`, `matches`, `playingXI`) to Groq with strict grounding rules and a deterministic fallback with fuzzy player-name matching.
+- **Chat Moderation (`moderateChat`)**: Runs normalized pattern/link checks first, then Groq moderation; blocks abuse with HTTP `422`.
+- **Innings Summary (`generateInningsSummary`)**: Generates a 1-sentence summary and 3 highlights when an innings concludes.
+

@@ -12,6 +12,17 @@ React PWA (Vercel)
                                                      └── Grounded AI (Groq llama-3.1-8b-instant + fallback)
 ```
 
+## Data Model
+
+Defined in `server/src/db/schema.sql`:
+
+- `users (id, email, password_hash, name, role, created_at)`: `role` constrained to `('fan', 'admin')`.
+- `matches (id, title, team_a, team_b, status, current_innings, max_overs, batting_team, bowling_team, innings1_*, innings2_*, target, last_seq, result_text)`: Tracks match state and per-innings totals.
+- `balls (id, match_id, seq, innings, over_num, ball_in_over, batsman, non_striker, bowler, runs, extras, extra_type, is_legal, is_wicket, wicket_type, dismissed_player, commentary, total_runs, total_wickets, total_legal_balls)`: `UNIQUE (match_id, seq)` with index `(match_id, seq)` for fast replay.
+- `predictions (id, match_id, user_id, innings, over_num, bucket, points_awarded, actual_runs, scored)`: `UNIQUE (match_id, user_id, innings, over_num)` prevents double predictions.
+- `chat_messages (id, match_id, user_id, user_name, text, created_at)`: Indexed on `(match_id, created_at DESC)`.
+- `innings_summaries (id, match_id, innings, summary, highlights_json)`: `UNIQUE (match_id, innings)`.
+
 ## 1. Reconnect Replay Without Gaps or Duplicates
 
 Every ball inserted into `balls` gets a per-match monotonically increasing `seq` (`UNIQUE (match_id, seq)`).
@@ -47,3 +58,11 @@ This guarantees strictly ordered, gap-free, and duplicate-free delivery even if 
    *Fix*: Serve recent replays from the Redis sorted-set cache (`krikbuzz:balls:<matchId>`) with jittered exponential backoff on the client.
 3. **Read/Write Contention on Leaderboards & Chat**:
    *Fix*: Route `/leaderboard` and `/stats` to PostgreSQL read replicas, or maintain a Redis `ZSET` leaderboard updated on over completion.
+
+## 5. Key Trade-offs
+
+- **SQL Aggregation vs. Vector RAG for Ask the Match**: Chose direct SQL aggregation over embeddings because live match stats are structured numbers that fit in a small JSON payload, avoiding vector-chunking errors on sums and counts.
+- **Async Commentary vs. Blocking LLM Calls**: Broadcast balls immediately with deterministic text and enrich via `commentary_update` afterward so LLM latency never breaks the `<1s` live feed SLA.
+- **Single Stateless JWT vs. Access + Refresh Tokens**: Used a single 7-day JWT with a DB existence check in `requireAuth` to match the required auth contract cleanly while still invalidating deleted sessions.
+- **Zero-Config `pg-mem` Fallback**: Falls back to `pg-mem` when `DATABASE_URL` is unset so contract tests run locally without external services, while using Neon PostgreSQL in production.
+
