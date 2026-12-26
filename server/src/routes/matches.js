@@ -276,6 +276,35 @@ router.post('/:id/chat', requireAuth, async (req, res) => {
   }
 });
 
+// DELETE /api/matches/:id/chat/:msgId (Admin only)
+router.delete('/:id/chat/:msgId', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const matchId = req.params.id;
+    const msgId = Number(req.params.msgId);
+    if (!Number.isInteger(msgId) || msgId <= 0) {
+      return res.status(400).json({ error: 'Invalid message id' });
+    }
+
+    const delRes = await query(
+      'DELETE FROM chat_messages WHERE id = $1 AND match_id = $2 RETURNING id',
+      [msgId, matchId]
+    );
+    if (delRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Message not found' });
+    }
+
+    await wsHub.publish(matchId, {
+      type: 'chat_deleted',
+      messageId: msgId,
+    });
+
+    res.json({ deleted: true, id: msgId });
+  } catch (err) {
+    console.error('[ChatDelete]', err);
+    res.status(500).json({ error: 'Could not delete chat message.' });
+  }
+});
+
 const askLimiter = rateLimitByIp('ask', 20, 60000);
 
 // POST /api/matches/:id/ask { question } (M6b)

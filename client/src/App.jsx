@@ -32,6 +32,7 @@ export default function App() {
   const [desktopSideTab, setDesktopSideTab] = useState('chat'); // chat | predict | ask
   const [showScorecard, setShowScorecard] = useState(false);
   const [incomingChat, setIncomingChat] = useState([]);
+  const [deletedChatIds, setDeletedChatIds] = useState([]);
   const [summaries, setSummaries] = useState([]);
   const [lbRefresh, setLbRefresh] = useState(0);
   const [wicketAlert, setWicketAlert] = useState(null);
@@ -85,6 +86,10 @@ export default function App() {
     setIncomingChat((prev) => [...prev.slice(-20), msg]);
   }, []);
 
+  const handleChatDeleted = useCallback((msgId) => {
+    setDeletedChatIds((prev) => [...prev.slice(-20), msgId]);
+  }, []);
+
   const handlePredictionScored = useCallback(() => {
     setLbRefresh((n) => n + 1);
   }, []);
@@ -103,6 +108,7 @@ export default function App() {
   const { status: wsStatus, balls, match, setMatch } = useMatchSocket(matchId, {
     onWicket: handleWicket,
     onChat: handleChat,
+    onChatDeleted: handleChatDeleted,
     onPredictionScored: handlePredictionScored,
     onInningsSummary: handleInningsSummary,
     onMatchReset: handleMatchReset,
@@ -350,6 +356,7 @@ export default function App() {
                   matchId={matchId}
                   user={user}
                   incomingMessages={incomingChat}
+                  deletedMessageIds={deletedChatIds}
                   onRequireAuth={() => setAuthOpen(true)}
                   embedded
                 />
@@ -373,6 +380,7 @@ export default function App() {
               matchId={matchId}
               user={user}
               incomingMessages={incomingChat}
+              deletedMessageIds={deletedChatIds}
               onRequireAuth={() => setAuthOpen(true)}
             />
           </div>

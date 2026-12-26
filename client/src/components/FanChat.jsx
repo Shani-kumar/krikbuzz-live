@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, AlertCircle, MessageSquare } from 'lucide-react';
+import { Send, AlertCircle, MessageSquare, Trash2 } from 'lucide-react';
 import { apiRequest } from '../api.js';
 
 function getInitials(name) {
@@ -10,7 +10,7 @@ function getInitials(name) {
     .join('');
 }
 
-export function FanChat({ matchId, user, incomingMessages, onRequireAuth, embedded = false }) {
+export function FanChat({ matchId, user, incomingMessages, deletedMessageIds = [], onRequireAuth, embedded = false }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -33,10 +33,25 @@ export function FanChat({ matchId, user, incomingMessages, onRequireAuth, embedd
   }, [incomingMessages]);
 
   useEffect(() => {
+    if (!deletedMessageIds.length) return;
+    const lastDeleted = deletedMessageIds[deletedMessageIds.length - 1];
+    setMessages((prev) => prev.filter((m) => m.id !== lastDeleted));
+  }, [deletedMessageIds]);
+
+  useEffect(() => {
     if (messages.length > 0 && listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [messages.length]);
+
+  const handleDelete = async (msgId) => {
+    try {
+      await apiRequest(`/api/matches/${matchId}/chat/${msgId}`, { method: 'DELETE' });
+      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -95,9 +110,22 @@ export function FanChat({ matchId, user, incomingMessages, onRequireAuth, embedd
               <div className="h-7 w-7 rounded-full bg-stone-200 text-stone-800 font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
                 {getInitials(m.user_name)}
               </div>
-              <div className="rounded-2xl rounded-tl-sm bg-stone-100 px-3.5 py-2 text-sm min-w-0 max-w-[85%]">
-                <div className="text-[11px] font-bold text-stone-700 mb-0.5">{m.user_name}</div>
-                <div className="text-stone-800 break-words leading-snug">{m.text}</div>
+              <div className="rounded-2xl rounded-tl-sm bg-stone-100 px-3.5 py-2 text-sm min-w-0 max-w-[85%] flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-bold text-stone-700 mb-0.5">{m.user_name}</div>
+                  <div className="text-stone-800 break-words leading-snug">{m.text}</div>
+                </div>
+                {user?.role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(m.id)}
+                    aria-label="Delete message"
+                    title="Delete message (Admin)"
+                    className="text-stone-400 hover:text-rose-600 p-0.5 shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           ))}

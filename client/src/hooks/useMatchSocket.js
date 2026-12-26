@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 
 const OFFLINE_CACHE_KEY = 'krikbuzz_offline_snapshot';
 
-export function useMatchSocket(matchId, { onWicket, onChat, onPredictionScored, onInningsSummary, onMatchReset } = {}) {
+export function useMatchSocket(matchId, { onWicket, onChat, onChatDeleted, onPredictionScored, onInningsSummary, onMatchReset } = {}) {
   const [status, setStatus] = useState('connecting'); // connecting | live | offline | reconnecting
   const [balls, setBalls] = useState(() => {
     try {
@@ -24,8 +24,8 @@ export function useMatchSocket(matchId, { onWicket, onChat, onPredictionScored, 
   const wsRef = useRef(null);
   const retryTimerRef = useRef(null);
   const attemptRef = useRef(0);
-  const callbacksRef = useRef({ onWicket, onChat, onPredictionScored, onInningsSummary, onMatchReset });
-  callbacksRef.current = { onWicket, onChat, onPredictionScored, onInningsSummary, onMatchReset };
+  const callbacksRef = useRef({ onWicket, onChat, onChatDeleted, onPredictionScored, onInningsSummary, onMatchReset });
+  callbacksRef.current = { onWicket, onChat, onChatDeleted, onPredictionScored, onInningsSummary, onMatchReset };
 
   const connect = useCallback(() => {
     if (!matchId) return;
@@ -91,6 +91,8 @@ export function useMatchSocket(matchId, { onWicket, onChat, onPredictionScored, 
           callbacksRef.current.onMatchReset?.();
         } else if (payload.type === 'chat') {
           callbacksRef.current.onChat?.(payload.message);
+        } else if (payload.type === 'chat_deleted') {
+          callbacksRef.current.onChatDeleted?.(payload.messageId);
         } else if (payload.type === 'prediction_scored') {
           callbacksRef.current.onPredictionScored?.(payload);
         } else if (payload.type === 'innings_summary') {
